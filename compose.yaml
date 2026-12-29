@@ -14,6 +14,7 @@ services:
       ONLYHAVEN_SITE: ${ONLYHAVEN_SITE:-https://cum.st}
       ONLYHAVEN_CDN: ${ONLYHAVEN_CDN:-https://cdn.cum.st}
       ONLYHAVEN_THUMBS: ${ONLYHAVEN_THUMBS:-https://img.cum.st}
+      ONLYHAVEN_SESSION: ${ONLYHAVEN_SESSION:-}
       AUTH_USER: ${AUTH_USER:-}
       AUTH_PASS: ${AUTH_PASS:-}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}

@@ -76,8 +76,8 @@ The `.env` file is read by Docker Compose only. Without Docker, set environment 
 Public browsing, search, media playback, and downloads work **without an account**. If you want to pull your account's bookmarked creators, posts, and DMs:
 
 1. Log in to [cum.st](https://cum.st) in your browser
-2. Open Developer Tools → **Application** (Firefox: **Storage**) → **Cookies**
-3. Copy your session cookie value (or `name=value` pair)
+2. Open Developer Tools → **Application** (Firefox: **Storage**) → **Cookies** → `https://cum.st`
+3. Copy the value of the **`oh.session_token`** cookie (shown as `__Secure-oh.session_token` over HTTPS) — the bare value or the full `name=value` pair both work. Paste it **exactly as shown**; the token is percent-encoded and must not be decoded.
 4. In `onlyhaven-web`, click **Session** in the top bar and paste it
 
 > [!IMPORTANT]

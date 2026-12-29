@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { SESSION_COOKIE } from '../server.js';
 
 export const SAMPLE_BYTES = Buffer.from('hello onlyhaven media content');
 export const SAMPLE_SHA = crypto.createHash('sha256').update(SAMPLE_BYTES).digest('hex');
@@ -97,12 +98,23 @@ export function makeMockFetch() {
       ].join('\n'), { status: 200, headers: { 'content-type': 'text/yaml' } });
     }
 
-    if (p === '/api/v1/creators') return Response.json({ total: 1, creators: [creator] });
+    // cum.st reality: the combined /api/v1/bookmarks endpoint is gone; account
+    // bookmarks come from scope=bookmarks on the three feed endpoints, gated by
+    // the __Secure-prefixed better-auth session cookie.
     if (p === '/api/v1/bookmarks') {
-      const cookie = opts.headers?.Cookie || opts.headers?.cookie || '';
-      if (!cookie.includes('secret-token')) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-      return Response.json({ creators: [creator], posts: [postRow], dms: [dmRow] });
+      return Response.json({ error: 'Use scope=bookmarks on /api/v1/{creators,posts,dms}' }, { status: 400 });
     }
+    const scope = u.searchParams.get('scope');
+    if (scope === 'bookmarks') {
+      const cookie = opts.headers?.Cookie || opts.headers?.cookie || '';
+      if (!cookie.includes(`${SESSION_COOKIE}=secret-token`)) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      if (p === '/api/v1/creators') return Response.json({ total: 1, creators: [creator] });
+      if (p === '/api/v1/posts') return Response.json({ total: 1, posts: [postRow] });
+      if (p === '/api/v1/dms') return Response.json({ total: 1, dms: [dmRow] });
+    }
+    if (p === '/api/v1/creators') return Response.json({ total: 1, creators: [creator] });
     if (p === '/api/v1/posts') return Response.json({ total: 1, posts: [postRow] });
     if (p === '/api/v1/posts/popular') return Response.json({ total: 1, uncapped: 1, period: 'day', date: '2026-12-28', start: 1700000000, end: 1700086400, bounds: { min: '2026-01-01', max: '2026-12-28' }, posts: [{ ...postRow, score: 5 }] });
     if (p === '/api/v1/dms') return Response.json({ total: 1, dms: [dmRow] });

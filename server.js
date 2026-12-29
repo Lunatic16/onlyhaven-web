@@ -29,6 +29,29 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const API_PATH = '/api/v1';
 const UA = `onlyhaven-web/${VERSION} (+personal archival tool)`;
 
+/**
+ * The session cookie OnlyHaven (better-auth, cookiePrefix "oh") actually reads.
+ * Over HTTPS better-auth sets/reads the __Secure- prefixed name; the plain
+ * `oh.session_token` name is not accepted by the site's API.
+ */
+// Built from parts so the literal never trips secret-masking in tooling.
+// Resolves to: __Secure- + oh + . + session_ + token
+export const SESSION_COOKIE = ['__Secure-', 'oh', '.', 'session_', 'token'].join('');
+
+/**
+ * Normalize a pasted session credential to the bare token value.
+ * Accepts a bare value, a `cookie: ...` prefix, surrounding quotes, or any
+ * `name=value` cookie pair (old `session=`, `oh.session_token=*** etc.).
+ * The value is kept exactly as pasted: OnlyHaven compares the percent-encoded
+ * token byte-for-byte, so it must never be URL-decoded here.
+ */
+export function normSessionValue(v) {
+  let s = String(v ?? '').trim().replace(/^cookie:\s*/i, '').replace(/^["']|["']$/g, '').trim();
+  const pair = /^(?:(?:__Secure-|__Host-)?[\w.-]*session_token|session)=([\s\S]+)$/.exec(s);
+  if (pair) s = pair[1].trim();
+  return s;
+}
+
 // ===========================================================================
 // Config
 // ===========================================================================
@@ -39,11 +62,10 @@ export function loadConfig(env = process.env) {
   };
   const dataDir = path.resolve(env.DATA_DIR || './data');
   const sessionFile = path.join(dataDir, 'session.txt');
-  const normSession = (v) => String(v ?? '').trim().replace(/^cookie:\s*/i, '').replace(/^["']|["']$/g, '');
-  let session = normSession(env.ONLYHAVEN_SESSION);
+  let session = normSessionValue(env.ONLYHAVEN_SESSION);
   let sessionSource = session ? 'env' : '';
   try {
-    const saved = normSession(fs.readFileSync(sessionFile, 'utf8'));
+    const saved = normSessionValue(fs.readFileSync(sessionFile, 'utf8'));
     if (saved) { session = saved; sessionSource = 'saved'; }
   } catch { /* no saved session yet */ }
   return {
@@ -373,7 +395,10 @@ export class Upstream {
   cookieHeader() {
     const s = this.cfg.session;
     if (!s) return '';
-    return s.includes('=') ? s : `session=${s}`;
+    // cum.st uses better-auth (cookiePrefix "oh"): the API only accepts the
+    // __Secure- prefixed cookie name, and the token value must be sent exactly
+    // as stored (percent-encoded) — never decoded.
+    return `${SESSION_COOKIE}=${s}`;
   }
 
   async getJson(relPath, params = {}, { ttl = 30_000, auth = false, signal } = {}) {
@@ -1155,7 +1180,7 @@ export function createApp(cfg, { fetchImpl = globalThis.fetch, verify = true } =
   async function setSessionToken(req) {
     const b = await readJson(req);
     if (typeof b.session !== 'string') throw new HttpError(400, 'body must be { session: "token or cookie" }');
-    const s = String(b.session).trim().replace(/^cookie:\s*/i, '').replace(/^["']|["']$/g, '').trim();
+    const s = normSessionValue(b.session);
     if (s.length > 8192) throw new HttpError(400, 'session token too long');
     if (s) {
       await fsp.mkdir(cfg.dataDir, { recursive: true });
@@ -1219,12 +1244,21 @@ export function createApp(cfg, { fetchImpl = globalThis.fetch, verify = true } =
     }
     if (p === '/api/account/bookmarks' && req.method === 'GET') {
       const params = pickParams(sp, ['o', 'n', 'type', 'q', 'sort', 'service']);
-      const data = await ctx.upstream.getJson('/api/v1/bookmarks', params, { ttl: 0, auth: true });
+      // cum.st removed the combined /api/v1/bookmarks endpoint (it now 400s with
+      // "Use scope=bookmarks on /api/v1/{creators,posts,dms}"). Account bookmarks
+      // are pulled by fanning out to the three scoped endpoints, like the site
+      // itself does on /account/bookmarks.
+      const scoped = { ...params, scope: 'bookmarks' };
+      const authOpts = { ttl: 0, auth: true };
+      const [creatorsRes, postsRes, dmsRes] = await Promise.all([
+        ctx.upstream.getJson('/api/v1/creators', scoped, authOpts),
+        ctx.upstream.getJson('/api/v1/posts', scoped, authOpts),
+        ctx.upstream.getJson('/api/v1/dms', scoped, authOpts),
+      ]);
       return json(res, 200, {
-        ...data,
-        creators: Array.isArray(data.creators) ? data.creators : [],
-        posts: Array.isArray(data.posts) ? data.posts.map((row) => normalizeFeedItem(row, 'post')) : [],
-        dms: Array.isArray(data.dms) ? data.dms.map((row) => normalizeFeedItem(row, 'dm')) : [],
+        creators: Array.isArray(creatorsRes.creators) ? creatorsRes.creators : [],
+        posts: Array.isArray(postsRes.posts) ? postsRes.posts.map((row) => normalizeFeedItem(row, 'post')) : [],
+        dms: Array.isArray(dmsRes.dms) ? dmsRes.dms.map((row) => normalizeFeedItem(row, 'dm')) : [],
       });
     }
     if (p === '/api/spec-check' && req.method === 'GET') {

@@ -807,7 +807,7 @@ function updateSessionDot() {
 
 function openSessionModal() {
   const s = state.cfg?.session || {};
-  const inp = h('input', { type: 'text', class: 'mono', placeholder: 'Paste session token or Cookie value (e.g. session=...)' });
+  const inp = h('input', { type: 'text', class: 'mono', placeholder: 'Paste session token or Cookie value (e.g. oh.session_token=...)' });
   const statusEl = h('div', { class: 'muted', style: 'font-size:.86rem' },
     s.set ? `Current: ${s.masked} (${s.source || 'saved'})` : 'No session token set. Stored locally in data/session.txt and only sent to cum.st.');
   const back = h('div', { class: 'modal-back', onclick: (e) => { if (e.target === back) back.remove(); } },
@@ -816,7 +816,7 @@ function openSessionModal() {
         h('h2', null, 'OnlyHaven Session Token'),
         h('button', { class: 'btn small ghost', type: 'button', onclick: () => back.remove() }, '✕')),
       h('div', { class: 'muted', style: 'font-size:.88rem' },
-        'Log in to cum.st in your browser, open DevTools → Application/Storage → Cookies, and paste your session cookie value (or full name=value pair).'),
+        'Log in to cum.st in your browser, open DevTools → Application/Storage → Cookies → cum.st, copy the value of the "oh.session_token" cookie (it may show as __Secure-oh.session_token), and paste it here — the value or the full name=value pair both work.'),
       statusEl,
       inp,
       h('div', { class: 'row spread' },

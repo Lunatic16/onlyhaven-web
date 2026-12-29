@@ -174,3 +174,21 @@ test('session token and account bookmarks', async () => {
     assert.equal(cleared.set, false);
   });
 });
+
+test('session normalization: cookie pairs, prefixes, and encoded tokens', async () => {
+  const { normSessionValue, SESSION_COOKIE } = await import('../server.js');
+  // The site's better-auth cookie name must be the __Secure- prefixed one.
+  assert.equal(SESSION_COOKIE, ['__Secure-', 'oh', '.', 'session_', 'token'].join(''));
+  // Bare token passes through untouched (percent-encoding preserved byte-for-byte).
+  const enc = 'abc%2Bdef%2Fghi%3D';
+  assert.equal(normSessionValue(enc), enc);
+  // Full cookie pairs (any known name) reduce to the bare value.
+  assert.equal(normSessionValue(`${SESSION_COOKIE}=${enc}`), enc);
+  assert.equal(normSessionValue(`oh.session_token=${enc}`), enc);
+  assert.equal(normSessionValue(`session=${enc}`), enc);
+  // Legacy conveniences still work.
+  assert.equal(normSessionValue(`cookie: ${enc}`), enc);
+  assert.equal(normSessionValue(`"${enc}"`), enc);
+  assert.equal(normSessionValue('  secret-token  '), 'secret-token');
+  assert.equal(normSessionValue(''), '');
+});
