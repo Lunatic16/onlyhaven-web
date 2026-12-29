@@ -1,0 +1,32 @@
+services:
+  onlyhaven-web:
+    build: .
+    image: onlyhaven-web:latest
+    container_name: onlyhaven-web
+    restart: unless-stopped
+    init: true
+    # Bound to localhost by default. Set BIND=0.0.0.0 (and AUTH_USER/AUTH_PASS!) to expose it on your LAN.
+    ports:
+      - "${BIND:-127.0.0.1}:${PORT:-3000}:3000"
+    # Run as your own user so files in the library are yours. `mkdir -p data` first (see README).
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      ONLYHAVEN_SITE: ${ONLYHAVEN_SITE:-https://cum.st}
+      ONLYHAVEN_CDN: ${ONLYHAVEN_CDN:-https://cdn.cum.st}
+      ONLYHAVEN_THUMBS: ${ONLYHAVEN_THUMBS:-https://img.cum.st}
+      AUTH_USER: ${AUTH_USER:-}
+      AUTH_PASS: ${AUTH_PASS:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      WORKERS: ${WORKERS:-4}
+      MAX_JOBS: ${MAX_JOBS:-2}
+      API_DELAY_MS: ${API_DELAY_MS:-150}
+      MAX_ZIP_POSTS: ${MAX_ZIP_POSTS:-50}
+    volumes:
+      - ${DATA_PATH:-./data}:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
