@@ -6,7 +6,7 @@ This folder is a placeholder. onlyhaven-web stores its files here at run time:
 |---|---|
 | `library/` | Your downloads |
 | `cache/` | Creator index and API spec |
-| `session.txt` | 🔒 Your Pawchive session cookie |
+| `session.txt` | 🔒 Your OnlyHaven session cookie |
 | `state.json` | Saved posts and the download queue |
 | `favorites_watch.json` | Favorites monitor state |
 

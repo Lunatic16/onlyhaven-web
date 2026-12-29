@@ -848,7 +848,7 @@ function openSessionModal() {
           }, 'Save'))),
     ));
   document.body.append(back);
-  inp.focus();
+  if (window.matchMedia('(hover: hover)').matches) inp.focus();
 }
 
 async function viewBookmarks(app) {
@@ -942,7 +942,7 @@ async function viewLibrary(app, sp) {
         rel ? h('a', { class: 'btn small primary', href: `/api/library/zip?path=${enc(rel)}` }, 'Download Folder ZIP') : null),
       crumbs,
       data.entries.length
-        ? h('div', { class: 'panel', style: 'overflow:auto' },
+        ? h('div', { class: 'panel table-wrap' },
             h('table', { class: 'table' },
               h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Size'), h('th', null, 'Modified'), h('th', null, 'Actions'))),
               h('tbody', null, rows)))
@@ -973,7 +973,7 @@ async function viewHash(app, sp) {
     if (tok !== state.token) return;
     const matches = data.matches || [];
     setKids(resBox, matches.length
-      ? h('div', { class: 'panel' },
+      ? h('div', { class: 'panel table-wrap' },
           h('table', { class: 'table' },
             h('thead', null, h('tr', null, h('th', null, 'Kind'), h('th', null, 'Service'), h('th', null, 'Creator'), h('th', null, 'Item'))),
             h('tbody', null, matches.map((m) => h('tr', null,
@@ -1000,7 +1000,7 @@ async function viewApi(app) {
       h('div', { class: 'panel', style: 'margin-bottom:14px' },
         h('div', null, h('strong', null, 'Spec URL: '), h('span', { class: 'mono' }, data.specUrl)),
         h('div', { class: 'muted' }, `Version ${data.version} · ${data.upstreamPaths} paths in upstream OpenAPI spec`)),
-      h('div', { class: 'panel', style: 'overflow:auto' },
+      h('div', { class: 'panel table-wrap' },
         h('table', { class: 'table' },
           h('thead', null, h('tr', null, h('th', null, 'Endpoint'), h('th', null, 'Path'), h('th', null, 'Status'))),
           h('tbody', null, data.endpoints.map((ep) => h('tr', null,
@@ -1015,6 +1015,24 @@ async function viewApi(app) {
   }
 }
 
+// ---------------------------------------------------------------- header nav strip
+/** Fade hint while the nav strip (narrow screens) still has links hidden off-screen. */
+function updateNavFade() {
+  const nav = $('#nav');
+  nav.parentElement.classList.toggle('can-more', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+}
+
+/** Scroll the nav strip just enough to show the active link (it may live off-screen on phones). */
+function revealActiveNav() {
+  const nav = $('#nav');
+  const active = $('#nav a.on');
+  updateNavFade();
+  if (!active || nav.scrollWidth <= nav.clientWidth) return;
+  const r = active.getBoundingClientRect(), n = nav.getBoundingClientRect();
+  if (r.left >= n.left + 8 && r.right <= n.right - 8) return;
+  nav.scrollTo({ left: nav.scrollLeft + r.left - n.left - (n.width - r.width) / 2, behavior: 'smooth' });
+}
+
 // ---------------------------------------------------------------- router
 async function route() {
   const raw = location.hash.slice(1) || '/';
@@ -1027,6 +1045,10 @@ async function route() {
   document.querySelectorAll('#nav a').forEach((a) => {
     a.classList.toggle('on', a.dataset.nav === navKey);
   });
+  revealActiveNav();
+  // Every view renders from its top; without this, a view change while scrolled down leaves the
+  // user looking at the middle or end of the new page.
+  window.scrollTo(0, 0);
 
   if (!segs.length) return viewCreators(app, sp);
   if (segs[0] === 'posts') return viewFeed(app, 'post', sp);
@@ -1046,7 +1068,22 @@ async function boot() {
   $('#dl-toggle').addEventListener('click', () => ($('#drawer').hidden ? openDrawer() : closeDrawer()));
   $('#dl-close').addEventListener('click', closeDrawer);
   $('#dl-clear').addEventListener('click', () => api('/api/jobs/clear', { method: 'POST' }).catch((e) => toast(e.message, 'err')));
+  $('#nav').addEventListener('scroll', updateNavFade, { passive: true });
+  window.addEventListener('resize', updateNavFade);
   window.addEventListener('hashchange', route);
+
+  // Dismiss overlays: click outside the downloads drawer, or Escape for any overlay.
+  document.addEventListener('click', (e) => {
+    const drawer = $('#drawer');
+    if (drawer.hidden || drawer.contains(e.target) || $('#dl-toggle').contains(e.target)) return;
+    closeDrawer();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const overlay = $('.lightbox') || $('.modal-back') || ($('#drawer').hidden ? null : $('#drawer'));
+    if (!overlay) return;
+    if (overlay.id === 'drawer') closeDrawer(); else overlay.remove();
+  });
   try {
     const [cfg, bm] = await Promise.all([api('/api/config'), api('/api/bookmarks')]);
     state.cfg = cfg;
